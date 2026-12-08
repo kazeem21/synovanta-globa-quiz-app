@@ -24,16 +24,13 @@ COLOR_ACCENT = "#C9A227"    # gold
 COLOR_BG = "#F6F4EE"
 COLOR_INK = "#1B2A2B"
 
-DEVELOPER = {
-    "company": "Synovanta Global Technologies Ltd",
-    "tagline": "Software Development | Web Development | IT & Education Consultancy",
-    "person": "Dr. Fabunmi Kazeem Olaiya",
-    "role": "Managing Director / Lead Technologist",
-    "phone": "08066680474 / 08124194976",
-    "email": "olaolaoluwa21@gmail.com",
-    "address": "20/21 Old Soldier Quarters, Sabon Gari, Bwari, Abuja, FCT, Nigeria",
-}
-
+def footer():
+    st.markdown(
+        f"""<div class="devfoot">
+        &copy; {time.strftime('%Y')} {SCHOOL_NAME}. All rights reserved.<br>
+        Developed by <b>SYNOVANTA GLOBAL TECHNOLOGIES LTD</b>.</div>""",
+        unsafe_allow_html=True,
+    )
 # Set the password in .streamlit/secrets.toml (TEACHER_PASSWORD = "...") or as an env var.
 try:
     TEACHER_PASSWORD = st.secrets.get("TEACHER_PASSWORD", None)
