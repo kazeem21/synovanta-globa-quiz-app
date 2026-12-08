@@ -17,7 +17,7 @@ SCHOOL_NAME = "Tanzeel Colleges International"
 SCHOOL_LOCATION = "Mararaba, Nasarawa State"
 SCHOOL_MOTTO = "Nurtured For Purpose"
 QUIZ_TITLE = "Virtual Live Quiz Competition"
-LOGO_FILE = Path("logo.png")  # put the school logo next to this file
+LOGO_FILE = Path("logo.jpeg")  # put the school logo next to this file
 
 COLOR_PRIMARY = "#0F3D3E"   # deep teal-green
 COLOR_ACCENT = "#C9A227"    # gold
