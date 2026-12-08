@@ -141,7 +141,7 @@ def show_feedback(is_correct, explanation=None):
             st.info(f"📘 Explanation: {explanation}")
 
 # --- Streamlit Layout ---
-st.set_page_config(page_title="SILVERTECH Edu-consult", layout="wide")
+st.set_page_config(page_title="SYNOVANTA GLOBAL TECHNOLOGIES LTD", layout="wide")
 st.markdown("""
     <style>
     /* Background */
@@ -212,8 +212,8 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-st.markdown("<h1 style='text-align:center; color:#004080;'>TANZEEL COLLEGES INTERNATIONAL, MARARABA</h1>", unsafe_allow_html=True)
-st.markdown("<h3 style='text-align:center; color:#008080;'>📚 1st Term(2025/26) Inter-Class Live Quiz Competition</h3>", unsafe_allow_html=True)
+st.markdown("<h1 style='text-align:center; color:#004080;'>TANZEEL COLLEGES INTERNATIONAL, MARARABA, NAZARAWA STATE</h1>", unsafe_allow_html=True)
+st.markdown("<h3 style='text-align:center; color:#008080;'>📚 Global Live Quiz Competition</h3>", unsafe_allow_html=True)
 st.markdown("---")
 
 # Load questions
