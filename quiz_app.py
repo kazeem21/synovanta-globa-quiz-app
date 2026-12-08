@@ -215,16 +215,6 @@ def header():
     )
 
 
-def footer():
-    d = DEVELOPER
-    st.markdown(
-        f"""<div class="devfoot">
-        Platform designed and developed by <b>{d['company']}</b><br>{d['tagline']}<br>
-        {d['person']}, {d['role']}<br>
-        Tel: {d['phone']} | Email: {d['email']}<br>{d['address']}<br>
-        &copy; {time.strftime('%Y')} {d['company']}. All rights reserved.</div>""",
-        unsafe_allow_html=True,
-    )
 
 
 def feedback(is_correct, correct, explanation):
