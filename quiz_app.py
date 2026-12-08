@@ -25,10 +25,13 @@ COLOR_BG = "#F6F4EE"
 COLOR_INK = "#1B2A2B"
 
 def footer():
+    d = DEVELOPER
     st.markdown(
         f"""<div class="devfoot">
-        &copy; {time.strftime('%Y')} {SCHOOL_NAME}. All rights reserved.<br>
-        Developed by <b>SYNOVANTA GLOBAL TECHNOLOGIES LTD</b>.</div>""",
+        Platform designed and developed by <b>{d['company']}</b><br>{d['tagline']}<br>
+        {d['person']}, {d['role']}<br>
+        Tel: {d['phone']} | Email: {d['email']}<br>{d['address']}<br>
+        &copy; {time.strftime('%Y')} {d['company']}. All rights reserved.</div>""",
         unsafe_allow_html=True,
     )
 # Set the password in .streamlit/secrets.toml (TEACHER_PASSWORD = "...") or as an env var.
