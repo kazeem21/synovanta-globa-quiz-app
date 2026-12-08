@@ -1,222 +1,273 @@
-import streamlit as st
+import base64
 import json
+import os
 import random
+import re
+import tempfile
+import threading
 import time
+import uuid
 from pathlib import Path
+
+import streamlit as st
 from streamlit_autorefresh import st_autorefresh
 
-# --- Configuration ---
+# ================= BRAND CONFIGURATION (edit here) =================
+SCHOOL_NAME = "Tanzeel Colleges International"
+SCHOOL_LOCATION = "Mararaba, Nasarawa State"
+SCHOOL_MOTTO = "Knowledge with Character"
+QUIZ_TITLE = "Virtual Live Quiz Competition"
+LOGO_FILE = Path("logo.png")  # put the school logo next to this file
+
+COLOR_PRIMARY = "#0F3D3E"   # deep teal-green
+COLOR_ACCENT = "#C9A227"    # gold
+COLOR_BG = "#F6F4EE"
+COLOR_INK = "#1B2A2B"
+
+DEVELOPER = {
+    "company": "Synovanta Global Technologies Ltd",
+    "tagline": "Software Development | Web Development | IT & Education Consultancy",
+    "person": "Dr. Fabunmi Kazeem Olaiya",
+    "role": "Managing Director / Lead Technologist",
+    "phone": "08066680474 / 08124194976",
+    "email": "olaolaoluwa21@gmail.com",
+    "address": "20/21 Old Soldier Quarters, Sabon Gari, Bwari, Abuja, FCT, Nigeria",
+}
+
+# Set the password in .streamlit/secrets.toml (TEACHER_PASSWORD = "...") or as an env var.
+try:
+    TEACHER_PASSWORD = st.secrets.get("TEACHER_PASSWORD", None)
+except Exception:
+    TEACHER_PASSWORD = None
+TEACHER_PASSWORD = TEACHER_PASSWORD or os.getenv("TEACHER_PASSWORD", "letmein")
+
 QUESTIONS_FILE = Path("questions.json")
 STATE_FILE = Path("game_state.json")
-TEACHER_PASSWORD = "letmein"  # change this before real use
+_LOCK = threading.Lock()
 
-# --- Utility functions ---
+
+# ================= STATE (atomic, thread-safe) =================
 def load_questions():
     with open(QUESTIONS_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
 
-def init_state(num_questions):
-    if not STATE_FILE.exists():
-        state = {
-            "current_q_index": -1,
-            "players": {},
-            "question_order": random.sample(list(range(num_questions)), num_questions),
-            "started": False,
-            "finished": False,
-            "last_update": time.time(),
-            "reveal_explanation": False
-        }
-        with open(STATE_FILE, "w", encoding="utf-8") as f:
-            json.dump(state, f)
-    return load_state()
+
+def _new_state(n):
+    return {
+        "run_id": uuid.uuid4().hex[:8],
+        "current_q_index": -1,
+        "players": {},
+        "question_order": random.sample(range(n), n),
+        "started": False,
+        "finished": False,
+        "reveal_explanation": False,
+        "last_update": time.time(),
+    }
+
 
 def load_state():
     with open(STATE_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
 
+
 def save_state(state):
-    state['last_update'] = time.time()
-    with open(STATE_FILE, "w", encoding='utf-8') as f:
+    state["last_update"] = time.time()
+    fd, tmp = tempfile.mkstemp(dir=".", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(state, f)
+    os.replace(tmp, STATE_FILE)  # atomic: readers never see a half-written file
 
-def reset_state(num_questions):
-    if STATE_FILE.exists():
-        STATE_FILE.unlink()
-    return init_state(num_questions)
 
-# --- Quiz helpers ---
+def init_state(n):
+    with _LOCK:
+        if not STATE_FILE.exists():
+            save_state(_new_state(n))
+    return load_state()
+
+
+def reset_state(n):
+    with _LOCK:
+        save_state(_new_state(n))
+    return load_state()
+
+
+def clean_name(raw):
+    return re.sub(r"\s+", " ", raw).strip().title()
+
+
+def add_player(name):
+    with _LOCK:
+        state = load_state()
+        if name not in state["players"]:
+            state["players"][name] = {"score": 0, "answered_qs": []}
+            save_state(state)
+        return state
+
+
 def get_current_question(state, questions):
     idx = state["current_q_index"]
-    if idx == -1:
+    if idx < 0:
         return None
-    real_idx = state["question_order"][idx]
-    q = questions[real_idx]
+    q = questions[state["question_order"][idx]]
     return {
         "q_index": idx,
-        "question_id": real_idx,
         "text": q["question"],
         "options": q["options"],
         "answer": q["answer"],
-        "explanation": q.get("explanation", "No explanation provided.")
+        "explanation": q.get("explanation", "No explanation provided."),
     }
 
-def add_player(state, name):
-    if name not in state["players"]:
-        state["players"][name] = {"score": 0, "answered_qs": []}
 
-def submit_answer(state, player_name, q_index, chosen):
-    if player_name not in state["players"]:
-        return False, "Player not registered."
-    player = state["players"][player_name]
-    if q_index in player["answered_qs"]:
-        return False, "Already answered this question."
+def submit_answer(player, q_index, chosen, questions):
+    with _LOCK:
+        state = load_state()
+        p = state["players"].get(player)
+        if p is None:
+            return None, None
+        q = questions[state["question_order"][q_index]]
+        correct = q["answer"]
+        if q_index not in p["answered_qs"]:
+            if chosen == correct:
+                p["score"] += 1
+            p["answered_qs"].append(q_index)
+            save_state(state)
+        return chosen == correct, correct
 
-    questions = load_questions()
-    real_qid = state["question_order"][q_index]
-    q = questions[real_qid]
-    correct = q["answer"]
 
-    if chosen == correct:
-        player["score"] += 1
-        result = True
-    else:
-        result = False
+def ranking(state):
+    return sorted(state["players"].items(), key=lambda kv: (-kv[1]["score"], kv[0]))
 
-    player["answered_qs"].append(q_index)
-    state["players"][player_name] = player
-    save_state(state)
-    return result, correct
 
-# --- Feedback Animation ---
-def show_feedback(is_correct, explanation=None):
-    """
-    Display animated feedback for student's answer.
-    """
+# ================= BRANDING / STYLE =================
+def logo_html(size=84):
+    if LOGO_FILE.exists():
+        mime = "image/jpeg" if LOGO_FILE.suffix.lower() in (".jpg", ".jpeg") else "image/png"
+        b64 = base64.b64encode(LOGO_FILE.read_bytes()).decode()
+        return f'<img class="logo" src="data:{mime};base64,{b64}" style="height:{size}px" alt="logo">'
+    initials = "".join(w[0] for w in SCHOOL_NAME.split()[:2]).upper()
+    return f'<div class="logo crest" style="height:{size}px;width:{size}px">{initials}</div>'
+
+
+def inject_css():
+    st.markdown(
+        f"""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap');
+:root {{ --pri:{COLOR_PRIMARY}; --acc:{COLOR_ACCENT}; --bg:{COLOR_BG}; --ink:{COLOR_INK}; }}
+#MainMenu, footer, header[data-testid="stHeader"] {{ visibility:hidden; height:0; }}
+.stApp {{ background:var(--bg); color:var(--ink); font-family:'Source Sans 3',sans-serif; }}
+.block-container {{ max-width:1000px; padding-top:1rem; }}
+h1,h2,h3,h4 {{ font-family:'Sora',sans-serif; color:var(--pri); }}
+.stApp p, .stApp label, .stApp li {{ color:var(--ink); }}
+
+.hero {{ display:flex; align-items:center; gap:1.2rem; background:var(--pri); color:#fff;
+  padding:1.1rem 1.5rem; border-radius:16px; border-bottom:5px solid var(--acc); }}
+.hero .logo {{ border-radius:12px; background:#fff; padding:4px; object-fit:contain; }}
+.crest {{ display:flex; align-items:center; justify-content:center; background:var(--acc);
+  color:var(--pri); font:700 1.8rem 'Sora',sans-serif; border-radius:50%; }}
+.hero h1 {{ color:#fff; margin:0; font-size:1.45rem; line-height:1.2; }}
+.hero .sub {{ color:#E8DFC0; margin:.2rem 0 0; font-size:.95rem; }}
+.hero .quiz {{ color:var(--acc); font:600 1.05rem 'Sora',sans-serif; margin-top:.35rem; }}
+
+.qcard {{ background:#fff; border:1px solid #e3dfd2; border-left:6px solid var(--acc);
+  border-radius:12px; padding:1.1rem 1.4rem; margin:.8rem 0; font-size:1.25rem; font-weight:600; }}
+.qmeta {{ color:#6b7a7b; font-size:.9rem; margin-bottom:.2rem; }}
+
+div.stButton > button {{ background:var(--pri); color:#fff; border:none; border-radius:10px;
+  padding:.55em 1.3em; font-weight:600; }}
+div.stButton > button:hover {{ background:#165456; color:#fff; border:none; }}
+div.stButton > button:focus-visible {{ outline:3px solid var(--acc); }}
+div[role="radiogroup"] label {{ background:#fff; border:1px solid #d9d4c3; border-radius:10px;
+  padding:.65rem 1rem; margin-bottom:.4rem; width:100%; }}
+
+.fb {{ border-radius:12px; padding:.9rem 1.2rem; font-weight:600; margin:.6rem 0; }}
+.fb.ok {{ background:#E3F3E6; color:#1B6B2F; border:1px solid #9ACFA6; }}
+.fb.no {{ background:#FBE7E4; color:#A32A1E; border:1px solid #E4A9A1; }}
+
+.lb {{ display:flex; justify-content:space-between; padding:.5rem .9rem; margin:.3rem 0;
+  background:#fff; border-radius:10px; border:1px solid #e3dfd2; }}
+.lb.top {{ border-left:5px solid var(--acc); font-weight:600; }}
+.podium {{ display:flex; gap:1rem; justify-content:center; align-items:flex-end; margin:1rem 0; }}
+.podium div {{ flex:1; max-width:220px; text-align:center; background:#fff; border:1px solid #e3dfd2;
+  border-top:6px solid var(--acc); border-radius:12px; padding:1rem .5rem; }}
+.podium .p1 {{ padding-top:2rem; background:var(--pri); color:#fff; }}
+.podium .p1 b, .podium .p1 span {{ color:#fff; }}
+
+.devfoot {{ margin-top:2.5rem; padding:1rem 1.4rem; background:var(--pri); color:#E8DFC0;
+  border-top:4px solid var(--acc); border-radius:12px; text-align:center; font-size:.88rem; line-height:1.6; }}
+.devfoot b {{ color:#fff; font-family:'Sora',sans-serif; }}
+@media (max-width:640px) {{ .hero {{ flex-direction:column; text-align:center; }} .podium {{ flex-direction:column; }} }}
+@media (prefers-reduced-motion:reduce) {{ * {{ transition:none !important; animation:none !important; }} }}
+</style>
+""",
+        unsafe_allow_html=True,
+    )
+
+
+def header():
+    motto = f"<div class='sub'>{SCHOOL_MOTTO}</div>" if SCHOOL_MOTTO else ""
+    st.markdown(
+        f"""<div class="hero">{logo_html()}<div>
+        <h1>{SCHOOL_NAME.upper()}</h1>
+        <div class="sub">{SCHOOL_LOCATION}</div>{motto}
+        <div class="quiz">{QUIZ_TITLE}</div></div></div>""",
+        unsafe_allow_html=True,
+    )
+
+
+def footer():
+    d = DEVELOPER
+    st.markdown(
+        f"""<div class="devfoot">
+        Platform designed and developed by <b>{d['company']}</b><br>{d['tagline']}<br>
+        {d['person']}, {d['role']}<br>
+        Tel: {d['phone']} | Email: {d['email']}<br>{d['address']}<br>
+        &copy; {time.strftime('%Y')} {d['company']}. All rights reserved.</div>""",
+        unsafe_allow_html=True,
+    )
+
+
+def feedback(is_correct, correct, explanation):
     if is_correct:
-        st.markdown(
-            """
-            <div style="
-                color: #00ff00;
-                font-size: 28px;
-                font-weight: bold;
-                text-align: center;
-                animation: glow 1s ease-in-out infinite alternate;
-            ">
-                ✅ Correct!
-            </div>
-            <style>
-                @keyframes glow {
-                    from { text-shadow: 0 0 10px #00ff00, 0 0 20px #00ff00, 0 0 30px #00ff00; }
-                    to   { text-shadow: 0 0 20px #33ff33, 0 0 30px #33ff33, 0 0 40px #33ff33; }
-                }
-            </style>
-            """,
-            unsafe_allow_html=True
-        )
-        if explanation:
-            st.info(f"📘 Explanation: {explanation}")
+        st.markdown('<div class="fb ok">Correct! Well done.</div>', unsafe_allow_html=True)
     else:
+        st.markdown(f'<div class="fb no">Not quite. Correct answer: {correct}</div>', unsafe_allow_html=True)
+    if explanation:
+        st.info(f"Explanation: {explanation}")
+
+
+def leaderboard(state, limit=None, highlight=None):
+    rows = ranking(state)[:limit] if limit else ranking(state)
+    if not rows:
+        st.write("No players yet.")
+        return
+    medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+    for i, (n, d) in enumerate(rows, 1):
+        cls = "lb top" if (i <= 3 or n == highlight) else "lb"
         st.markdown(
-            """
-            <div style="
-                color: #ff3333;
-                font-size: 28px;
-                font-weight: bold;
-                text-align: center;
-                animation: pulse 1s infinite;
-            ">
-                ❌ Wrong!
-            </div>
-            <style>
-                @keyframes pulse {
-                    0% { text-shadow: 0 0 5px #ff0000; }
-                    50% { text-shadow: 0 0 25px #ff4444; }
-                    100% { text-shadow: 0 0 5px #ff0000; }
-                }
-            </style>
-            """,
-            unsafe_allow_html=True
+            f'<div class="{cls}"><span>{medals.get(i, i)} &nbsp;{n}</span><span>{d["score"]} pts</span></div>',
+            unsafe_allow_html=True,
         )
-        if explanation:
-            st.info(f"📘 Explanation: {explanation}")
 
-# --- Streamlit Layout ---
-st.set_page_config(page_title="SYNOVANTA GLOBAL TECHNOLOGIES LTD", layout="wide")
-st.markdown("""
-    <style>
-    /* Background */
-    .stApp {
-        background: linear-gradient(135deg, #0b0b0b, #1a1a1a, #10111f);
-        font-family: 'Segoe UI', sans-serif;
-        color: #f2f2f2;
-    }
 
-    /* Headings */
-    h1, h2, h3, h4 {
-        font-family: 'Segoe UI Semibold', sans-serif;
-        color: #00e0ff;
-    }
+def podium(state):
+    top = ranking(state)[:3]
+    if not top:
+        return
+    order = [(1, top[1]) if len(top) > 1 else None, (0, top[0]), (2, top[2]) if len(top) > 2 else None]
+    cells = ""
+    for item in order:
+        if item:
+            pos, (n, d) = item
+            cells += f'<div class="p{pos+1}"><span>{["1st","2nd","3rd"][pos]}</span><br><b>{n}</b><br><span>{d["score"]} pts</span></div>'
+    st.markdown(f'<div class="podium">{cells}</div>', unsafe_allow_html=True)
 
-    /* Sidebar */
-    section[data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #111, #222);
-        color: #f2f2f2;
-    }
-    section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] h2 {
-        color: #ff66cc;
-    }
 
-    /* Buttons */
-    div.stButton > button {
-        background: linear-gradient(90deg, #00c6ff, #0072ff);
-        color: white;
-        border-radius: 14px;
-        padding: 0.6em 1.2em;
-        font-weight: bold;
-        border: none;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-        transition: all 0.25s ease-in-out;
-    }
-    div.stButton > button:hover {
-        background: linear-gradient(90deg, #0072ff, #00c6ff);
-        transform: scale(1.07);
-    }
+# ================= APP =================
+st.set_page_config(page_title=f"{SCHOOL_NAME} | {QUIZ_TITLE}", page_icon="🏆" if not LOGO_FILE.exists() else str(LOGO_FILE), layout="wide")
+inject_css()
+header()
 
-    /* Radio options */
-    div[data-baseweb="radio"] {
-        padding: 12px 16px;
-        background: #1e1e2e;
-        border: 1px solid #333;
-        border-radius: 12px;
-    }
-    div[data-baseweb="radio"] label {
-        color: #e0e0e0 !important;
-        font-size: 1.05em;
-    }
-
-    /* Alerts */
-    .stAlert {
-        border-radius: 14px !important;
-        font-size: 0.95em;
-        font-weight: 500;
-    }
-
-    /* Leaderboard styling */
-    .leaderboard-entry {
-        font-size: 1.1em;
-        padding: 8px;
-        margin: 6px 0;
-        border-bottom: 1px solid #444;
-        color: #f2f2f2;
-    }
-    </style>
-""", unsafe_allow_html=True)
-
-st.markdown("<h1 style='text-align:center; color:#004080;'>TANZEEL COLLEGES INTERNATIONAL, MARARABA, NAZARAWA STATE</h1>", unsafe_allow_html=True)
-st.markdown("<h3 style='text-align:center; color:#008080;'>📚 Global Live Quiz Competition</h3>", unsafe_allow_html=True)
-st.markdown("---")
-
-# Load questions
 try:
     questions = load_questions()
 except Exception as e:
@@ -224,133 +275,128 @@ except Exception as e:
     st.stop()
 
 state = init_state(len(questions))
+mode = st.sidebar.selectbox("Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
 
-# --- Mode Selector ---
-mode = st.sidebar.selectbox("🔑 Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
-
-# ------------------ TEACHER VIEW ------------------ #
+# ---------- TEACHER ----------
 if mode == "Teacher / Admin":
     pw = st.sidebar.text_input("Teacher password", type="password", key="teacher_pw")
     if pw != TEACHER_PASSWORD:
-        st.warning("Enter teacher password to see admin controls.")
+        st.warning("Enter the teacher password in the sidebar to open the controls.")
     else:
-        st.subheader("🎓 Quiz Master Controls")
-        col1, col2, col3, col4 = st.columns(4)
-
-        with col1:
-            if st.button("▶️ Start / Restart Quiz", key="start_btn"):
+        st_autorefresh(interval=4000, key="teacher_refresh")
+        st.subheader("Quiz Master Controls")
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            if st.button("Start / Restart", key="start_btn"):
                 state = reset_state(len(questions))
-                state["started"] = True
-                state["current_q_index"] = 0
+                state.update(started=True, current_q_index=0)
                 save_state(state)
-                st.success("✅ Quiz restarted and started. First question active.")
-
-        with col2:
-            if st.button("⏭ Next Question", key="next_btn"):
+        with c2:
+            if st.button("Next question", key="next_btn"):
+                state = load_state()
                 if not state["started"]:
-                    st.warning("⚠️ Quiz not started yet.")
+                    st.warning("Start the quiz first.")
+                elif state["current_q_index"] < len(state["question_order"]) - 1:
+                    state["current_q_index"] += 1
+                    state["reveal_explanation"] = False
+                    save_state(state)
                 else:
-                    if state["current_q_index"] < len(state["question_order"]) - 1:
-                        state["current_q_index"] += 1
-                        state["reveal_explanation"] = False
-                        save_state(state)
-                        st.info(f"➡️ Moved to question #{state['current_q_index']+1}")
-                    else:
-                        state["finished"] = True
-                        save_state(state)
-                        st.success("🏁 Quiz finished.")
-
-        with col3:
-            if st.button("⏹ End Quiz", key="end_btn"):
+                    state["finished"] = True
+                    save_state(state)
+        with c3:
+            if st.button("End quiz", key="end_btn"):
+                state = load_state()
                 state["finished"] = True
                 save_state(state)
-                st.success("🚫 Quiz marked finished.")
-
-        with col4:
-            if st.button("💡 Reveal Explanation", key="reveal_btn"):
+        with c4:
+            if st.button("Reveal answer", key="reveal_btn"):
+                state = load_state()
                 state["reveal_explanation"] = True
                 save_state(state)
 
-        st.subheader("🏆 Live Leaderboard")
         state = load_state()
-        players = state.get("players", {})
-        if players:
-            leaderboard = sorted(players.items(), key=lambda kv: kv[1]['score'], reverse=True)
-            for i, (name, data) in enumerate(leaderboard, start=1):
-                st.write(f"**{i}. {name} — {data['score']} pts**")
-        else:
-            st.write("No players yet.")
+        total = len(state["question_order"])
+        answered = sum(1 for p in state["players"].values() if state["current_q_index"] in p["answered_qs"])
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Players joined", len(state["players"]))
+        m2.metric("Question", f"{max(state['current_q_index'] + 1, 0)} / {total}")
+        m3.metric("Answered this question", answered)
 
-        st.subheader("👀 Question Preview")
+        if state["finished"]:
+            st.subheader("Final Results")
+            podium(state)
+
+        st.subheader("Live Leaderboard")
+        leaderboard(state)
+
+        st.subheader("Question Preview")
         q = get_current_question(state, questions)
         if q:
-            st.markdown(f"**Q{state['current_q_index']+1}: {q['text']}**")
-            for opt in q['options']:
+            st.markdown(f'<div class="qcard">Q{q["q_index"]+1}. {q["text"]}</div>', unsafe_allow_html=True)
+            for opt in q["options"]:
                 st.write(opt)
-            if state.get("reveal_explanation", False):
-                st.success(f"✅ Correct Answer: {q['answer']}")
-                st.info(f"📘 Explanation: {q['explanation']}")
+            if state.get("reveal_explanation"):
+                st.success(f"Correct answer: {q['answer']}")
+                st.info(f"Explanation: {q['explanation']}")
         else:
-            st.write("No question active. Start the quiz to begin.")
+            st.write("No question is active. Press Start / Restart to begin.")
 
-# ------------------ STUDENT VIEW ------------------ #
+# ---------- STUDENT ----------
 else:
-    st.subheader("🙋 Student / Participant View")
     st_autorefresh(interval=3000, key="student_refresh")
-
-    name = st.text_input("✍️ Enter your name (as in register)", key="student_name")
+    raw = st.text_input("Enter your full name (as in the register)", key="student_name")
+    name = clean_name(raw)
     if not name:
-        st.info("Please enter your name to join.")
+        st.info("Type your name above to join the quiz.")
+        footer()
         st.stop()
 
-    state = load_state()
-    add_player(state, name)
-    save_state(state)
-
-    st.write(f"👋 Hello **{name}**, wait for teacher to start the quiz.")
-
-    if state.get("finished", False):
-        st.success("🏁 This quiz has finished. See leaderboard below.")
+    state = add_player(name)
+    st.write(f"Welcome, **{name}**.")
 
     q = get_current_question(state, questions)
+    me = state["players"][name]
 
-    if not state.get("started", False) or q is None:
-        st.info("⏳ No active question. Wait for the teacher to start.")
+    if state.get("finished"):
+        st.success("The quiz has ended. Thank you for taking part!")
+        podium(state)
+        pos = [n for n, _ in ranking(state)].index(name) + 1
+        st.markdown(f"#### Your result: **{me['score']} points**, position **{pos}** of {len(state['players'])}")
+        leaderboard(state, limit=10, highlight=name)
+    elif not state.get("started") or q is None:
+        st.info("Waiting for the quiz master to start. This page updates by itself.")
     else:
-        st.markdown(f"### ❓ Question #{state['current_q_index']+1}")
-        st.markdown(f"**{q['text']}**")
+        total = len(state["question_order"])
+        st.progress((q["q_index"] + 1) / total)
+        st.markdown(
+            f'<div class="qmeta">Question {q["q_index"]+1} of {total}</div><div class="qcard">{q["text"]}</div>',
+            unsafe_allow_html=True,
+        )
 
-        if "last_q_index" not in st.session_state or st.session_state.last_q_index != q["q_index"]:
-            st.session_state.submitted = False
-            st.session_state.last_q_index = q["q_index"]
+        fb_key = f"fb_{state['run_id']}_{name}_{q['q_index']}"
+        already = q["q_index"] in me["answered_qs"]
 
-        choice = st.radio("👉 Choose an option:", q["options"], key=f"choice_{name}_{q['q_index']}")
-
-        if not st.session_state.get("submitted", False):
-            if st.button("✅ Submit Answer", key=f"submit_{q['q_index']}_{name}"):
-                state = load_state()
-                res, correct = submit_answer(state, name, q["q_index"], choice)
-
-                questions = load_questions()
-                real_qid = state["question_order"][q["q_index"]]
-                q_full = questions[real_qid]
-                explanation = q_full.get("explanation", "No explanation provided.")
-
-                show_feedback(res, explanation if res else f"Correct answer: {correct}\n{explanation}")
-
-                st.session_state.submitted = True
+        if already:
+            if fb_key in st.session_state:
+                feedback(*st.session_state[fb_key])
+            else:
+                st.info("Answer received.")
+            st.caption("Waiting for the quiz master to move to the next question.")
         else:
-            st.warning("⏳ Answer already submitted. Waiting for teacher to move on...")
+            choice = st.radio("Choose one option:", q["options"], index=None,
+                              key=f"choice_{state['run_id']}_{name}_{q['q_index']}")
+            if st.button("Submit answer", key=f"submit_{state['run_id']}_{q['q_index']}_{name}", disabled=choice is None):
+                res, correct = submit_answer(name, q["q_index"], choice, questions)
+                st.session_state[fb_key] = (res, correct, q["explanation"])
+                st.rerun()
 
-        st.markdown("#### 📊 Your Current Score")
-        player = state["players"].get(name, {"score": 0})
-        st.write(f"**{player['score']} points**")
+        if state.get("reveal_explanation") and already:
+            st.info(f"Teacher's note: {q['explanation']}")
 
-        st.markdown("#### 🏆 Live Leaderboard (Top 10)")
-        players = state.get("players", {})
-        if players:
-            leaderboard = sorted(players.items(), key=lambda kv: kv[1]['score'], reverse=True)[:10]
-            for i, (pname, pdata) in enumerate(leaderboard, start=1):
-                st.write(f"**{i}. {pname} — {pdata['score']} pts**")
-        else:
-            st.write("No players yet.")
+        st.markdown("#### Your score")
+        st.write(f"**{me['score']} points**")
+        st.markdown("#### Top 10")
+        leaderboard(state, limit=10, highlight=name)
+
+footer()
+
