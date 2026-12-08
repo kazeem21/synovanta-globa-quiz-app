@@ -36,5 +36,5 @@ Notes & Caveats:
 - Change TEACHER_PASSWORD in quiz_app.py before using in real assessment situations.
 - Ensure your laptop firewall allows incoming connections on the chosen port (8501).
 
-# silvertech-quiz-app
+# synovanta-globa-quiz-app
 027905e65ece4f1d4c0f8b6f711161a03ef13301
