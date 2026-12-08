@@ -15,7 +15,7 @@ from streamlit_autorefresh import st_autorefresh
 # ================= BRAND CONFIGURATION (edit here) =================
 SCHOOL_NAME = "Tanzeel Colleges International"
 SCHOOL_LOCATION = "Mararaba, Nasarawa State"
-SCHOOL_MOTTO = "Knowledge with Character"
+SCHOOL_MOTTO = "Nurtured For Purpose"
 QUIZ_TITLE = "Virtual Live Quiz Competition"
 LOGO_FILE = Path("logo.png")  # put the school logo next to this file
 
@@ -25,15 +25,13 @@ COLOR_BG = "#F6F4EE"
 COLOR_INK = "#1B2A2B"
 
 def footer():
-    d = DEVELOPER
     st.markdown(
         f"""<div class="devfoot">
-        Platform designed and developed by <b>{d['company']}</b><br>{d['tagline']}<br>
-        {d['person']}, {d['role']}<br>
-        Tel: {d['phone']} | Email: {d['email']}<br>{d['address']}<br>
-        &copy; {time.strftime('%Y')} {d['company']}. All rights reserved.</div>""",
+        &copy; {time.strftime('%Y')} {SCHOOL_NAME}. All rights reserved.<br>
+        Developed by <b>SYNOVANTA GLOBAL TECHNOLOGIES LTD</b>.</div>""",
         unsafe_allow_html=True,
     )
+
 # Set the password in .streamlit/secrets.toml (TEACHER_PASSWORD = "...") or as an env var.
 try:
     TEACHER_PASSWORD = st.secrets.get("TEACHER_PASSWORD", None)
