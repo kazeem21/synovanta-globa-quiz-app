@@ -281,15 +281,11 @@ def podium(state):
 
 
 # ================= APP =================
-st.set_page_config(page_title=f"{SCHOOL_NAME} | {QUIZ_TITLE}", page_icon="🏆" if not LOGO_FILE.exists() else str(LOGO_FILE), layout="wide", initial_sidebar_state="expanded")
-
+# ================= APP =================
 st.set_page_config(page_title=f"{SCHOOL_NAME} | {QUIZ_TITLE}", page_icon="🏆" if not LOGO_FILE.exists() else str(LOGO_FILE), layout="wide", initial_sidebar_state="expanded")
 
 inject_css()
 header()
-
-try:
-    questions = load_questions()
 
 try:
     questions = load_questions()
@@ -299,6 +295,7 @@ except Exception as e:
 
 state = init_state(len(questions))
 mode = st.sidebar.selectbox("Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
+
 
 # ---------- TEACHER ----------
 if mode == "Teacher / Admin":
