@@ -190,6 +190,13 @@ section[data-testid="stSidebar"] [data-baseweb="select"] > div,
 section[data-testid="stSidebar"] input {{ background:#fff !important; border-radius:10px; }}
 section[data-testid="stSidebar"] [data-baseweb="select"] *, section[data-testid="stSidebar"] input {{ color:var(--ink) !important; }}
 
+
+.brief {{ margin-top:1.5rem; padding:1rem; background:rgba(255,255,255,.12); border-left:4px solid var(--acc);
+  border-radius:10px; font-size:.9rem; line-height:1.5; }}
+.brief div {{ color:#fff !important; margin-bottom:.5rem; }}
+.brief .brief-title {{ color:var(--acc) !important; font:700 1rem 'Sora',sans-serif; }}
+
+
 .qcard {{ background:#fff; border:1px solid #e3dfd2; border-left:6px solid var(--acc);
   border-radius:12px; padding:1.1rem 1.4rem; margin:.8rem 0; font-size:1.25rem; font-weight:600; }}
 .qmeta {{ color:#6b7a7b; font-size:.9rem; margin-bottom:.2rem; }}
@@ -287,6 +294,18 @@ st.set_page_config(page_title=f"{SCHOOL_NAME} | {QUIZ_TITLE}", page_icon="🏆" 
 inject_css()
 header()
 
+
+def sidebar_brief():
+    st.sidebar.markdown(
+        """<div class="brief">
+        <div class="brief-title">About this platform</div>
+        <div>A virtual live quiz platform where teachers run real-time quiz competitions and students join from any device.</div>
+        <div>Every student gets the same questions, instant feedback with explanations, and a live leaderboard to track progress.</div>
+        <div>Built to make revision engaging, build confidence and encourage healthy competition across the school.</div>
+        </div>""",
+        unsafe_allow_html=True,
+    )
+
 try:
     questions = load_questions()
 except Exception as e:
@@ -295,6 +314,10 @@ except Exception as e:
 
 state = init_state(len(questions))
 mode = st.sidebar.selectbox("Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
+
+
+mode = st.sidebar.selectbox("Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
+sidebar_brief()
 
 
 # ---------- TEACHER ----------
@@ -419,4 +442,5 @@ else:
         leaderboard(state, limit=10, highlight=name)
 
 footer()
+
 
