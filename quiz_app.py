@@ -20,7 +20,8 @@ SCHOOL_MOTTO = "Nurtured For Purpose"
 QUIZ_TITLE = "Virtual Live Quiz Competition"
 LOGO_FILE = Path("logo.jpeg")  # put the school logo next to this file
 
-COLOR_PRIMARY = "#0F3D3E"   # deep teal-green
+COLOR_PRIMARY = "#0B4F5C"   # deep teal (green with a touch of blue)
+
 COLOR_ACCENT = "#C9A227"    # gold
 COLOR_BG = "#F6F4EE"
 COLOR_INK = "#1B2A2B"
@@ -183,8 +184,10 @@ h1,h2,h3,h4 {{ font-family:'Sora',sans-serif; color:var(--pri); }}
 .hero .quiz {{ color:var(--acc); font:600 1.1rem 'Sora',sans-serif; margin-top:.4rem; }}
 
 
-section[data-testid="stSidebar"] {{ background:linear-gradient(180deg,#0F3D3E 0%,#1B6B5F 60%,#C9A227 150%);
+section[data-testid="stSidebar"] {{ background:linear-gradient(linear-gradient(180deg,#0B4F5C 0%,#14808A 60%,#C9A227 150%);
   border-right:4px solid var(--acc); }}
+
+
 section[data-testid="stSidebar"] label, section[data-testid="stSidebar"] p {{ color:#fff !important; font-weight:600; }}
 section[data-testid="stSidebar"] [data-baseweb="select"] > div,
 section[data-testid="stSidebar"] input {{ background:#fff !important; border-radius:10px; }}
@@ -196,7 +199,11 @@ section[data-testid="stSidebar"] [data-baseweb="select"] *, section[data-testid=
 
 div.stButton > button {{ background:var(--pri); color:#fff; border:none; border-radius:10px;
   padding:.55em 1.3em; font-weight:600; }}
-div.stButton > button:hover {{ background:#165456; color:#fff; border:none; }}
+
+
+div.stButton > button:hover {{ background: #14808A; color:#fff; border:none; }}
+
+
 div.stButton > button:focus-visible {{ outline:3px solid var(--acc); }}
 
 div.stButton > button p {{ color:#fff !important; }}
@@ -286,6 +293,10 @@ st.set_page_config(page_title=f"{SCHOOL_NAME} | {QUIZ_TITLE}", page_icon="🏆" 
 
 inject_css()
 header()
+
+
+
+
 
 try:
     questions = load_questions()
@@ -419,4 +430,5 @@ else:
         leaderboard(state, limit=10, highlight=name)
 
 footer()
+
 
