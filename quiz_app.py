@@ -239,7 +239,7 @@ def header():
         <div class="sub">{SCHOOL_LOCATION}</div>{motto}
         <div class="quiz">{QUIZ_TITLE}</div></div></div>""",
         unsafe_allow_html=True,
-    )css
+    )
 
 
 
