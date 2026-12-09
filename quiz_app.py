@@ -1,5 +1,4 @@
 import base64
-import io
 import json
 import os
 import random
@@ -163,16 +162,21 @@ def inject_css():
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap');
 :root {{ --pri:{COLOR_PRIMARY}; --acc:{COLOR_ACCENT}; --bg:{COLOR_BG}; --ink:{COLOR_INK}; }}
-#MainMenu, footer, header[data-testid="stHeader"] {{ visibility:hidden; height:0; }}
+
+#MainMenu, footer {{ visibility:hidden; }}
+header[data-testid="stHeader"] {{ background:transparent; }}
+
 .stApp {{ background:var(--bg); color:var(--ink); font-family:'Source Sans 3',sans-serif; }}
 .block-container {{ max-width:1000px; padding-top:1rem; }}
 h1,h2,h3,h4 {{ font-family:'Sora',sans-serif; color:var(--pri); }}
 .stApp p, .stApp label, .stApp li {{ color:var(--ink); }}
 
-.hero {{ display:flex; align-items:center; justify-content:center; gap:1.6rem; background:var(--pri);
-  padding:1.2rem 1.5rem; border-radius:16px; border-bottom:5px solid var(--acc); }}
+.hero {{ display:flex; align-items:center; justify-content:flex-start; gap:1.5rem; background:var(--pri);
+  padding:1.2rem 1.8rem; border-radius:16px; border-bottom:5px solid var(--acc); }}
+.hero .txt {{ flex:1; display:flex; flex-direction:column; align-items:center; text-align:center; gap:.25rem; }}
+
 .hero .logo {{ object-fit:contain; flex-shrink:0; }}
-.hero .txt {{ display:flex; flex-direction:column; gap:.25rem; }}
+
 .hero h1 {{ color:#fff; margin:0; padding:0; font-size:1.5rem; line-height:1.2; }}
 .hero .sub {{ color:#E8DFC0; margin:0; font-size:.95rem; line-height:1.3; }}
 .hero .quiz {{ color:var(--acc); font:600 1.1rem 'Sora',sans-serif; margin-top:.4rem; }}
@@ -218,8 +222,9 @@ div[role="radiogroup"] label {{ background:#fff; border:1px solid #d9d4c3; borde
 .devfoot {{ margin-top:2.5rem; padding:1rem 1.4rem; background:var(--pri); color:#E8DFC0;
   border-top:4px solid var(--acc); border-radius:12px; text-align:center; font-size:.88rem; line-height:1.6; }}
 .devfoot b {{ color:#fff; font-family:'Sora',sans-serif; }}
-@media (max-width:640px) {{ .hero {{ flex-direction:column; text-align:center; }} .podium {{ flex-direction:column; }} }}
-@media (prefers-reduced-motion:reduce) {{ * {{ transition:none !important; animation:none !important; }} }}
+
+@media (max-width:640px) {{ .hero {{ flex-direction:column; }} .podium {{ flex-direction:column; }} }}
+
 </style>
 """,
         unsafe_allow_html=True,
@@ -234,7 +239,7 @@ def header():
         <div class="sub">{SCHOOL_LOCATION}</div>{motto}
         <div class="quiz">{QUIZ_TITLE}</div></div></div>""",
         unsafe_allow_html=True,
-    )
+    )css
 
 
 
@@ -275,9 +280,8 @@ def podium(state):
 
 
 # ================= APP =================
-st.set_page_config(page_title=f"{SCHOOL_NAME} | {QUIZ_TITLE}", page_icon="🏆" if not LOGO_FILE.exists() else str(LOGO_FILE), layout="wide")
-inject_css()
-header()
+st.set_page_config(page_title=f"{SCHOOL_NAME} | {QUIZ_TITLE}", page_icon="🏆" if not LOGO_FILE.exists() else str(LOGO_FILE), layout="wide", initial_sidebar_state="expanded")
+
 
 try:
     questions = load_questions()
@@ -286,8 +290,6 @@ except Exception as e:
     st.stop()
 
 state = init_state(len(questions))
-st.sidebar.markdown(f'<div style="text-align:center;margin-bottom:1rem">{logo_html(90)}</div>', unsafe_allow_html=True)
-
 mode = st.sidebar.selectbox("Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
 
 # ---------- TEACHER ----------
