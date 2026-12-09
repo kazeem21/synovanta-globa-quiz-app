@@ -137,7 +137,7 @@ def ranking(state):
 
 
 # ================= BRANDING / STYLE =================
-def logo_html(size=84):
+def logo_html(size=115):
     if LOGO_FILE.exists():
         mime = "image/jpeg" if LOGO_FILE.suffix.lower() in (".jpg", ".jpeg") else "image/png"
         b64 = base64.b64encode(LOGO_FILE.read_bytes()).decode()
@@ -160,7 +160,9 @@ h1,h2,h3,h4 {{ font-family:'Sora',sans-serif; color:var(--pri); }}
 
 .hero {{ display:flex; align-items:center; gap:1.2rem; background:var(--pri); color:#fff;
   padding:1.1rem 1.5rem; border-radius:16px; border-bottom:5px solid var(--acc); }}
-.hero .logo {{ border-radius:12px; background:#fff; padding:4px; object-fit:contain; }}
+
+.hero .logo {{ background:none; padding:0; border-radius:0; object-fit:contain; }}
+
 .crest {{ display:flex; align-items:center; justify-content:center; background:var(--acc);
   color:var(--pri); font:700 1.8rem 'Sora',sans-serif; border-radius:50%; }}
 .hero h1 {{ color:#fff; margin:0; font-size:1.45rem; line-height:1.2; }}
@@ -175,6 +177,12 @@ div.stButton > button {{ background:var(--pri); color:#fff; border:none; border-
   padding:.55em 1.3em; font-weight:600; }}
 div.stButton > button:hover {{ background:#165456; color:#fff; border:none; }}
 div.stButton > button:focus-visible {{ outline:3px solid var(--acc); }}
+
+div.stButton > button p {{ color:#fff !important; }}
+div.stButton > button:hover p {{ color:#fff !important; }}
+div.stButton > button:disabled {{ background:#8a9a9a; opacity:.7; }}
+div.stButton > button:disabled p {{ color:#fff !important; }}
+
 div[role="radiogroup"] label {{ background:#fff; border:1px solid #d9d4c3; border-radius:10px;
   padding:.65rem 1rem; margin-bottom:.4rem; width:100%; }}
 
