@@ -313,7 +313,6 @@ except Exception as e:
     st.stop()
 
 state = init_state(len(questions))
-mode = st.sidebar.selectbox("Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
 
 
 mode = st.sidebar.selectbox("Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
