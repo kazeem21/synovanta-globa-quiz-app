@@ -137,14 +137,24 @@ def ranking(state):
 
 
 # ================= BRANDING / STYLE =================
-def logo_html(size=115):
+@st.cache_data
+def _logo_b64(path, mtime):
+    from PIL import Image, ImageDraw
+    im = Image.open(path).convert("RGBA")
+    w, h = im.size
+    for corner in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
+        ImageDraw.floodfill(im, corner, (0, 0, 0, 0), thresh=60)  # outer black -> transparent
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def logo_html(size=120):
     if LOGO_FILE.exists():
-        mime = "image/jpeg" if LOGO_FILE.suffix.lower() in (".jpg", ".jpeg") else "image/png"
-        b64 = base64.b64encode(LOGO_FILE.read_bytes()).decode()
-        return f'<img class="logo" src="data:{mime};base64,{b64}" style="height:{size}px" alt="logo">'
+        b64 = _logo_b64(str(LOGO_FILE), LOGO_FILE.stat().st_mtime)
+        return f'<img class="logo" src="data:image/png;base64,{b64}" style="height:{size}px" alt="logo">'
     initials = "".join(w[0] for w in SCHOOL_NAME.split()[:2]).upper()
     return f'<div class="logo crest" style="height:{size}px;width:{size}px">{initials}</div>'
-
 
 def inject_css():
     st.markdown(
@@ -158,16 +168,21 @@ def inject_css():
 h1,h2,h3,h4 {{ font-family:'Sora',sans-serif; color:var(--pri); }}
 .stApp p, .stApp label, .stApp li {{ color:var(--ink); }}
 
-.hero {{ display:flex; align-items:center; gap:1.2rem; background:var(--pri); color:#fff;
-  padding:1.1rem 1.5rem; border-radius:16px; border-bottom:5px solid var(--acc); }}
+.hero {{ display:flex; align-items:center; justify-content:center; gap:1.6rem; background:var(--pri);
+  padding:1.2rem 1.5rem; border-radius:16px; border-bottom:5px solid var(--acc); }}
+.hero .logo {{ object-fit:contain; flex-shrink:0; }}
+.hero .txt {{ display:flex; flex-direction:column; gap:.25rem; }}
+.hero h1 {{ color:#fff; margin:0; padding:0; font-size:1.5rem; line-height:1.2; }}
+.hero .sub {{ color:#E8DFC0; margin:0; font-size:.95rem; line-height:1.3; }}
+.hero .quiz {{ color:var(--acc); font:600 1.1rem 'Sora',sans-serif; margin-top:.4rem; }}
 
-.hero .logo {{ background:none; padding:0; border-radius:0; object-fit:contain; }}
 
-.crest {{ display:flex; align-items:center; justify-content:center; background:var(--acc);
-  color:var(--pri); font:700 1.8rem 'Sora',sans-serif; border-radius:50%; }}
-.hero h1 {{ color:#fff; margin:0; font-size:1.45rem; line-height:1.2; }}
-.hero .sub {{ color:#E8DFC0; margin:.2rem 0 0; font-size:.95rem; }}
-.hero .quiz {{ color:var(--acc); font:600 1.05rem 'Sora',sans-serif; margin-top:.35rem; }}
+section[data-testid="stSidebar"] {{ background:linear-gradient(180deg,#0F3D3E 0%,#1B6B5F 60%,#C9A227 150%);
+  border-right:4px solid var(--acc); }}
+section[data-testid="stSidebar"] label, section[data-testid="stSidebar"] p {{ color:#fff !important; font-weight:600; }}
+section[data-testid="stSidebar"] [data-baseweb="select"] > div,
+section[data-testid="stSidebar"] input {{ background:#fff !important; border-radius:10px; }}
+section[data-testid="stSidebar"] [data-baseweb="select"] *, section[data-testid="stSidebar"] input {{ color:var(--ink) !important; }}
 
 .qcard {{ background:#fff; border:1px solid #e3dfd2; border-left:6px solid var(--acc);
   border-radius:12px; padding:1.1rem 1.4rem; margin:.8rem 0; font-size:1.25rem; font-weight:600; }}
@@ -213,13 +228,12 @@ div[role="radiogroup"] label {{ background:#fff; border:1px solid #d9d4c3; borde
 def header():
     motto = f"<div class='sub'>{SCHOOL_MOTTO}</div>" if SCHOOL_MOTTO else ""
     st.markdown(
-        f"""<div class="hero">{logo_html()}<div>
+        f"""<div class="hero">{logo_html(120)}<div class="txt">
         <h1>{SCHOOL_NAME.upper()}</h1>
         <div class="sub">{SCHOOL_LOCATION}</div>{motto}
         <div class="quiz">{QUIZ_TITLE}</div></div></div>""",
         unsafe_allow_html=True,
-    )
-
+    )css
 
 
 
@@ -271,6 +285,8 @@ except Exception as e:
     st.stop()
 
 state = init_state(len(questions))
+st.sidebar.markdown(f'<div style="text-align:center;margin-bottom:1rem">{logo_html(90)}</div>', unsafe_allow_html=True)
+
 mode = st.sidebar.selectbox("Choose mode", ["Student", "Teacher / Admin"], key="mode_selector")
 
 # ---------- TEACHER ----------
